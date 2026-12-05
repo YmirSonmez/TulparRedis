@@ -1,0 +1,10 @@
+// TulparRedis: a build of its own, so the same folder is the public repository (github.com/YmirSonmez/TulparRedis, served
+// by JitPack) and a git submodule of TulparCoreMain, which includes it as a composite build: TulparCore names
+// com.tulparmc:tulparredis and Gradle uses this project.
+rootProject.name = 'tulparredis'
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}

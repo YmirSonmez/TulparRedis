@@ -1,0 +1,5 @@
+# JitPack builds a tag: com.github.YmirSonmez:TulparRedis:v<version>
+jdk:
+  - openjdk25
+install:
+  - ./gradlew publishToMavenLocal

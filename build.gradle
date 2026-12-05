@@ -1,0 +1,77 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    alias(libs.plugins.shadow)
+}
+
+description = 'Standalone Redis framework shared across TulparMC projects. Pure Java (no Bukkit/Paper dependency) so ' +
+        'it can be dropped into Paper plugins, a Velocity proxy, or any plain JVM application.'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+    withSourcesJar()
+}
+
+dependencies {
+    // Redis client and the JSON serialization of TulparCache: bundled into the jar
+    implementation libs.jedis
+    implementation libs.gson
+
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
+    testCompileOnly libs.lombok
+    testAnnotationProcessor libs.lombok
+
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testImplementation libs.bundles.mockito
+    testRuntimeOnly libs.junit.launcher
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+    options.compilerArgs += ['-Xlint:deprecation', '-Xlint:unchecked']
+}
+
+tasks.withType(Jar).configureEach {
+    archiveVersion = ''
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    jvmArgs '-Dnet.bytebuddy.experimental=true', '-XX:+EnableDynamicAgentLoading'
+}
+
+// tulparredis.jar is the bundled jar; the bare classes are tulparredis-plain.jar.
+jar {
+    archiveClassifier = 'plain'
+}
+shadowJar {
+    archiveClassifier = ''
+    minimize()
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+    // Every third-party class TulparRedis embeds is relocated so it never collides with another plugin's/proxy's
+    // copy of the same library, regardless of which platform (Paper, Velocity, plain JVM) this jar ends up in.
+    relocate 'redis.clients.jedis', 'com.tulparmc.tulparredis.libs.jedis'
+    relocate 'org.apache.commons.pool2', 'com.tulparmc.tulparredis.libs.commonspool2'
+    relocate 'org.slf4j', 'com.tulparmc.tulparredis.libs.slf4j'
+    relocate 'org.json', 'com.tulparmc.tulparredis.libs.json'
+    relocate 'com.google.gson', 'com.tulparmc.tulparredis.libs.gson'
+}
+
+// JitPack and mavenLocal get the bundled jar (what the platform loads at run time).
+publishing {
+    publications {
+        maven(MavenPublication) {
+            artifactId = 'tulparredis'
+            from components.shadow
+            artifact sourcesJar
+        }
+    }
+}
+tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
+}
