@@ -56,10 +56,12 @@ shadowJar {
     // Every third-party class TulparRedis embeds is relocated so it never collides with another plugin's/proxy's
     // copy of the same library, regardless of which platform (Paper, Velocity, plain JVM) this jar ends up in.
     relocate 'redis.clients.jedis', 'com.tulparmc.tulparredis.libs.jedis'
+    relocate 'redis.clients.authentication', 'com.tulparmc.tulparredis.libs.authx'
     relocate 'org.apache.commons.pool2', 'com.tulparmc.tulparredis.libs.commonspool2'
     relocate 'org.slf4j', 'com.tulparmc.tulparredis.libs.slf4j'
     relocate 'org.json', 'com.tulparmc.tulparredis.libs.json'
     relocate 'com.google.gson', 'com.tulparmc.tulparredis.libs.gson'
+    relocate 'com.google.errorprone', 'com.tulparmc.tulparredis.libs.errorprone'
 }
 
 // JitPack and mavenLocal get the bundled jar (what the platform loads at run time).
@@ -75,3 +77,18 @@ publishing {
 tasks.withType(GenerateModuleMetadata).configureEach {
     enabled = false
 }
+
+// The jar is dropped into servers next to other plugins' copies of the same libraries: nothing may stay outside our package.
+def bundled = tasks.named('shadowJar').flatMap { it.archiveFile }
+tasks.register('checkRelocation') {
+    inputs.file(bundled)
+    doLast {
+        def outside = new java.util.zip.ZipFile(bundled.get().asFile).withCloseable { zip ->
+            zip.entries().toList()*.name.findAll { it.endsWith('.class') && !it.startsWith('com/tulparmc/tulparredis/') && !it.startsWith('META-INF/') }
+        }
+        if (!outside.empty) {
+            throw new GradleException("tulparredis.jar carries classes that are not relocated (add a relocate line):\n  " + outside.take(20).join('\n  '))
+        }
+    }
+}
+tasks.named('check') { dependsOn 'checkRelocation' }
